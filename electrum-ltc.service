@@ -1,0 +1,18 @@
+[Unit]
+Description=Electrum-LTC Daemon (SPV Wallet)
+Documentation=https://electrum-ltc.org/
+After=network.target
+
+[Service]
+Type=forking
+User=%I
+ExecStart=/usr/bin/electrum-ltc daemon -d
+ExecStop=/usr/bin/electrum-ltc daemon stop
+ExecReload=/usr/bin/electrum-ltc daemon stop && /usr/bin/electrum-ltc daemon -d
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
