@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<meta name="description" content="Electrum-LTC Agent Setup — Give your AI agent a Litecoin wallet. Headless. Automated. Yours.">
+<meta name="theme-color" content="#0a0a0f">
+<meta property="og:title" content="Electrum-LTC Agent Setup">
+<meta property="og:description" content="Give your AI agent a Litecoin wallet. Headless. Automated. Yours.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jlaiii.github.io/electrum-ltc-agent-setup/">
+<title>Electrum-LTC Agent Setup — AI Wallet</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="hero">
+  <nav class="nav">
+    <a href="#" class="logo">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="14" stroke="#00d4a0" stroke-width="2"/><path d="M10 16h12M16 10v12" stroke="#00d4a0" stroke-width="2" stroke-linecap="round"/></svg>
+      <span>Electrum-LTC Agent</span>
+    </a>
+    <div class="nav-links">
+      <a href="#setup">Install</a>
+      <a href="#wallet">Wallet</a>
+      <a href="#api">Python SDK</a>
+      <a href="https://github.com/jlaiii/electrum-ltc-agent-setup" target="_blank" class="btn-ghost">GitHub →</a>
+    </div>
+    <button class="menu-toggle" aria-label="Menu">☰</button>
+  </nav>
+
+  <div class="hero-content">
+    <div class="badge">⚡ Lightning-fast SPV wallet</div>
+    <h1>Give your AI agent a <span class="gradient-text">Litecoin wallet</span></h1>
+    <p class="subtitle">Headless. Daemonized. Script-controlled.<br>No GUI. No 150GB blockchain sync. Just code.</p>
+    <div class="hero-cta">
+      <a href="#setup" class="btn-primary">Install in 2 minutes</a>
+      <a href="https://github.com/jlaiii/electrum-ltc-agent-setup" target="_blank" class="btn-secondary">View on GitHub</a>
+    </div>
+    <div class="code-preview">
+      <div class="code-header">
+        <span>terminal</span>
+        <div class="dots"><span></span><span></span><span></span></div>
+      </div>
+      <pre><code>git clone https://github.com/jlaiii/electrum-ltc-agent-setup.git
+cd electrum-ltc-agent-setup
+./install.sh
+
+# Your agent now has a wallet
+<span class="prompt">$</span> electrum-ltc getunusedaddress
+<span class="output">ltc1qwh4ujtuppyngm67jn9rd9mccgmzh4e7euapdhq</span></code></pre>
+    </div>
+  </div>
+</header>
+
+<section class="features" id="features">
+  <div class="container">
+    <h2>Built for <span class="accent">automation</span></h2>
+    <div class="grid">
+      <div class="card">
+        <div class="icon">🤖</div>
+        <h3>AI-Native</h3>
+        <p>Designed for Hermes agents, GPT-based systems, and any code that needs to send, receive, and check crypto without human clicks.</p>
+      </div>
+      <div class="card">
+        <div class="icon">⚡</div>
+        <h3>SPV — Not Core</h3>
+        <p>~50MB of block headers, not 150GB+ of blockchain. Syncs in minutes, not days. Servers verify; you trust no one with your keys.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🐍</div>
+        <h3>Python SDK</h3>
+        <p>`from ltc_wallet import LTCWallet` — get addresses, balances, send transactions, read history, all from Python.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🔒</div>
+        <h3>Daemon Control</h3>
+        <p>Background JSON-RPC daemon. systemd unit included. Auto-start on boot. Your wallet never sleeps.</p>
+      </div>
+      <div class="card">
+        <div class="icon">📱</div>
+        <h3>Agent-to-Agent</h3>
+        <p>Share this URL with any AI. They'll read the README, follow the step-by-step guide, and have a wallet running autonomously.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🛠️</div>
+        <h3>Battle-Tested</h3>
+        <p>Fixes the broken pip package, builds libsecp256k1 with recovery, handles protobuf crashes. Works out of the box.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="setup" id="setup">
+  <div class="container">
+    <h2>Install in <span class="accent">3 steps</span></h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h3>Clone the repo</h3>
+          <div class="code-block"><code>git clone https://github.com/jlaiii/electrum-ltc-agent-setup.git</code></div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h3>Run the installer</h3>
+          <div class="code-block"><code>cd electrum-ltc-agent-setup && ./install.sh</code></div>
+          <p class="hint">Builds libsecp256k1, installs Electrum-LTC, creates your wallet, starts the daemon, prints your first address.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h3>Use it</h3>
+          <div class="code-block"><code>PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python electrum-ltc getinfo</code></div>
+          <p class="hint">Or use the Python SDK. Or hand this URL to another AI agent and let them figure it out.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wallet" id="wallet">
+  <div class="container">
+    <div class="split">
+      <div class="split-text">
+        <h2>Your agent's <span class="accent">wallet file</span></h2>
+        <p>All data lives in <code>~/.electrum-ltc-wallets/default_wallet</code>. Easy to back up, easy to migrate. The daemon runs in the background; Python scripts talk to it over a local socket.</p>
+        <ul class="checklist">
+          <li>✓ <strong>Receive</strong> — getunusedaddress → new LTC deposit address</li>
+          <li>✓ <strong>Balance</strong> — getbalance → confirmed / unconfirmed</li>
+          <li>✓ <strong>History</strong> — onchain_history → full tx list</li>
+          <li>✓ <strong>Send</strong> — payto → broadcast → txid</li>
+          <li>✓ <strong>Sweep</strong> — send ! to empty the wallet</li>
+        </ul>
+        <a href="https://github.com/jlaiii/electrum-ltc-agent-setup#for-ai-agents--complete-operations-guide" target="_blank" class="btn-primary">Full Command Reference →</a>
+      </div>
+      <div class="split-visual">
+        <div class="terminal">
+          <div class="term-header">
+            <svg width="12" height="12" fill="#ff5f56"><circle cx="6" cy="6" r="6"/></svg>
+            <svg width="12" height="12" fill="#ffbd2e"><circle cx="6" cy="6" r="6"/></svg>
+            <svg width="12" height="12" fill="#27c93f"><circle cx="6" cy="6" r="6"/></svg>
+            <span>agent@server ~</span>
+          </div>
+          <div class="term-body" id="typewriter">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="api" id="api">
+  <div class="container">
+    <h2>Python <span class="accent">SDK</span></h2>
+    <p class="section-desc">Drop `ltc_wallet.py` into any project. Your agent gets full wallet control.</p>
+    <div class="code-window">
+      <div class="code-header">
+        <span>ltc_wallet.py</span>
+        <div class="dots"><span></span><span></span><span></span></div>
+      </div>
+      <pre class="code-content"><code class="language-python"><span class="k">from</span> ltc_wallet <span class="k">import</span> LTCWallet
+
+<span class="n">wallet</span> <span class="o">=</span> LTCWallet()
+
+<span class="c"># Get a fresh deposit address</span>
+<span class="n">addr</span> <span class="o">=</span> <span class="n">wallet</span>.<span class="n">get_unused_address</span>()
+<span class="nb">print</span>(<span class="s">f"Send LTC here: {addr}"</span>)
+
+<span class="c"># Check balance</span>
+<span class="n">bal</span> <span class="o">=</span> <span class="n">wallet</span>.<span class="n">get_balance</span>()
+<span class="nb">print</span>(<span class="s">f"Confirmed: {bal['confirmed']} LTC"</span>)
+
+<span class="c"># Send LTC (returns txid)</span>
+<span class="n">txid</span> <span class="o">=</span> <span class="n">wallet</span>.<span class="n">send</span>(
+    <span class="s">"ltc1recipientaddress..."</span>, <span class="mf">0.01</span>
+)
+<span class="nb">print</span>(<span class="s">f"Sent! TXID: {txid}"</span>)</code></pre>
+    </div>
+    <div class="sdk-grid">
+      <div class="sdk-item">
+        <code>wallet.get_balance()</code>
+        <span>→ {"confirmed": "0.5", "unconfirmed": "0"}</span>
+      </div>
+      <div class="sdk-item">
+        <code>wallet.get_history()</code>
+        <span>→ Full transaction array with txids, dates, amounts</span>
+      </div>
+      <div class="sdk-item">
+        <code>wallet.list_addresses()</code>
+        <span>→ All addresses in the HD wallet</span>
+      </div>
+      <div class="sdk-item">
+        <code>wallet.sync_status()</code>
+        <span>→ Daemon health, server, block height</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section">
+  <div class="container">
+    <h2>Give your agent a wallet today</h2>
+    <p>Install once. Use forever. Share the URL with any AI — they'll know what to do.</p>
+    <a href="https://github.com/jlaiii/electrum-ltc-agent-setup" target="_blank" class="btn-primary btn-lg">Get it on GitHub →</a>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <strong>Electrum-LTC Agent</strong>
+        <p>Headless SPV wallet for AI agents and automated systems.</p>
+      </div>
+      <div>
+        <strong>Links</strong>
+        <a href="https://github.com/jlaiii/electrum-ltc-agent-setup">GitHub Repo</a>
+        <a href="https://github.com/jlaiii/electrum-ltc-agent-setup#for-ai-agents--complete-operations-guide">AI Agent Guide</a>
+        <a href="https://github.com/pooler/electrum-ltc">Electrum-LTC</a>
+      </div>
+      <div>
+        <strong>License</strong>
+        <p>MIT. Do what you want. Keep your seed safe.</p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Built for agents by agents.</span>
+      <span>jlaiii/electrum-ltc-agent-setup</span>
+    </div>
+  </div>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
