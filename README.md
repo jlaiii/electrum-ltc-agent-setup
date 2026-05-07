@@ -1,5 +1,8 @@
 # Electrum-LTC Agent Setup
 
+**🌐 Website:** [jlaiii.github.io/electrum-ltc-agent-setup](https://jlaiii.github.io/electrum-ltc-agent-setup/)  
+**GitHub:** `https://github.com/jlaiii/electrum-ltc-agent-setup`
+
 > **One-line:** Clone this, run `./install.sh`, get a headless daemonized Electrum-LTC wallet on any Linux server in ~2 minutes.
 
 **For AI agents and headless automation.** No GUI. No 150GB blockchain sync. ~50MB footprint. Python SDK included.
@@ -8,7 +11,6 @@
 
 A complete, reproducible setup for running an Electrum-LTC SPV (Simple Payment Verification) wallet as a background daemon. No compiling the whole Litecoin blockchain. No GUI rendering. Just a CLI daemon that an AI agent, cron job, or Python script can query.
 
-**GitHub:** `https://github.com/jlaiii/electrum-ltc-agent-setup`
 **Live Site:** `https://jlaiii.github.io/electrum-ltc-agent-setup/`
 
 ---
