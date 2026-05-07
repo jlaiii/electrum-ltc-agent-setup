@@ -9,6 +9,7 @@
 A complete, reproducible setup for running an Electrum-LTC SPV (Simple Payment Verification) wallet as a background daemon. No compiling the whole Litecoin blockchain. No GUI rendering. Just a CLI daemon that an AI agent, cron job, or Python script can query.
 
 **GitHub:** `https://github.com/jlaiii/electrum-ltc-agent-setup`
+**Live Site:** `https://jlaiii.github.io/electrum-ltc-agent-setup/`
 
 ---
 
