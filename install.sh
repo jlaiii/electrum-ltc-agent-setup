@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# ---------------------------------------------------------------------------
+# Electrum-LTC Agent Setup — headless SPV wallet for AI agents and servers
+# ---------------------------------------------------------------------------
+# IMPORTANT: If electrum-ltc crashes with protobuf errors at runtime,
+# export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python before every call.
+# This script handles the install; your runtime env must handle the export.
+# ---------------------------------------------------------------------------
+
 # Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -48,7 +56,9 @@ build_secp256k1() {
     make -j"$(nproc)"
     
     # Verify recovery module is present
-    if ! nm -D "$build_dir/build/src/libsecp256k1.so.2.0.2" | grep -q "secp256k1_ecdsa_sign_recoverable"; then
+    local sofile
+    sofile=$(find . -maxdepth 2 -name "libsecp256k1.so*" | head -n1)
+    if [ -z "$sofile" ] || ! nm -D "$sofile" | grep -q "secp256k1_ecdsa_sign_recoverable"; then
         log_err "libsecp256k1 built without recovery module. Aborting."
         exit 1
     fi
@@ -62,12 +72,25 @@ install_electrum() {
     rm -rf "$repo_dir"
     git clone --depth 1 "$ELECTRUM_LTC_REPO" "$repo_dir"
     cd "$repo_dir"
-    pip3 install . >/dev/null 2>&1
-    pip3 install scrypt >/dev/null 2>&1
+    pip3 install . || pip3 install --break-system-packages . 2>&1 || pip3 install --user . >&1
+    pip3 install scrypt || pip3 install --break-system-packages scrypt 2>&1 || pip3 install --user scrypt >&1
     
     # Verify install
     if ! command -v electrum-ltc >/dev/null 2>&1; then
-        log_err "electrum-ltc command not found after install. pip path issue?"
+        log_warn "electrum-ltc not on PATH after pip install."
+        log_warn "Common cause: ~/.local/bin is missing from PATH."
+        log_warn "Checking ~/.local/bin..."
+        if [ -f "$HOME/.local/bin/electrum-ltc" ]; then
+            log_info "Found at ~/.local/bin/electrum-ltc"
+            log_warn "Add to PATH: echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.bashrc"
+            export PATH="$HOME/.local/bin:$PATH"
+        fi
+    fi
+
+    if ! command -v electrum-ltc >/dev/null 2>&1; then
+        log_err "electrum-ltc command STILL not found after install."
+        log_err "Check pip output above for errors, or use a venv:"
+        log_err "  python3 -m venv ~/electrum-venv && source ~/electrum-venv/bin/activate && pip3 install ."
         exit 1
     fi
     log_info "Electrum-LTC installed."
@@ -85,7 +108,14 @@ link_crypto_lib() {
         exit 1
     fi
     
-    cp "$secp_build_dir/build/src/libsecp256k1.so.2.0.2" "$electrum_dir/libsecp256k1.so.2"
+    local sofile
+    sofile=$(find "$secp_build_dir/build/src" -maxdepth 1 -name "libsecp256k1.so*" | sort -V | tail -n1)
+    if [ -z "$sofile" ]; then
+        log_err "Could not find compiled libsecp256k1.so"
+        exit 1
+    fi
+    
+    cp "$sofile" "$electrum_dir/libsecp256k1.so.2"
     ln -sf libsecp256k1.so.2 "$electrum_dir/libsecp256k1.so.0"
     ln -sf libsecp256k1.so.2 "$electrum_dir/libsecp256k1.so"
     
@@ -108,12 +138,22 @@ create_wallet() {
     fi
     
     # Create offline (daemon not running yet)
+    # Seed output goes to stderr in some versions; capture both
     local output
+    set +e
     output=$(electrum-ltc --offline create \
         -w "$WALLET_PATH" \
         --encrypt_file false \
         --seed_type segwit \
-        -W "")
+        -W "" 2>&1)
+    local rc=$?
+    set -e
+    
+    if [ $rc -ne 0 ]; then
+        log_err "Wallet creation failed with exit code $rc"
+        log_err "Output: $output"
+        exit 1
+    fi
     
     echo "$output" | tee /tmp/electrum-ltc-wallet-seed.json
     
@@ -129,28 +169,31 @@ start_daemon() {
     pkill -f "electrum-ltc daemon" >/dev/null 2>&1 || true
     sleep 2
     
+    # Export protobuf fix for daemon launch
+    export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
     electrum-ltc daemon -d >/dev/null 2>&1
     sleep 3
     
     electrum-ltc load_wallet -w "$WALLET_PATH" >/dev/null 2>&1 || true
     
     local status
-    status=$(electrum-ltc getinfo 2>/dev/null || echo "")
+    status=$(PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python electrum-ltc getinfo 2>/dev/null || echo "")
     if echo "$status" | grep -q '"connected"'; then
         log_info "Daemon connected to network."
     else
-        log_warn "Daemon started but getinfo failed. Check manually: electrum-ltc getinfo"
+        log_warn "Daemon started but getinfo failed. Check manually with:"
+        echo "  PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python electrum-ltc getinfo"
     fi
 }
 
 show_address() {
     local addr
-    addr=$(electrum-ltc -w "$WALLET_PATH" getunusedaddress 2>/dev/null || echo "ERROR")
+    addr=$(PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python electrum-ltc -w "$WALLET_PATH" getunusedaddress 2>/dev/null || echo "ERROR")
     if [ "$addr" != "ERROR" ]; then
         log_info "First receiving address: ${addr}"
     else
         log_warn "Could not fetch address. Try manually:"
-        echo "  electrum-ltc -w ${WALLET_PATH} getunusedaddress"
+        echo "  PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python electrum-ltc -w ${WALLET_PATH} getunusedaddress"
     fi
 }
 
@@ -173,11 +216,14 @@ main() {
     log_info "Daemon PID: $(pgrep -f 'electrum-ltc daemon' || echo 'unknown')"
     log_info "Seed backup: /tmp/electrum-ltc-wallet-seed.json"
     echo ""
-    log_info "Useful commands:"
-    echo "  electrum-ltc -w ${WALLET_PATH} getunusedaddress"
-    echo "  electrum-ltc -w ${WALLET_PATH} getbalance"
-    echo "  electrum-ltc -w ${WALLET_PATH} history"
-    echo "  electrum-ltc -w ${WALLET_PATH} payto <address> <amount>"
+    log_info "Quick test:"
+    echo "  PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python electrum-ltc -w ${WALLET_PATH} getinfo"
+    echo "  PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python electrum-ltc -w ${WALLET_PATH} getbalance"
+    echo ""
+    echo "Python module:"
+    echo "  from ltc_wallet import LTCWallet"
+    echo "  w = LTCWallet('${WALLET_PATH}')"
+    echo "  print(w.get_unused_address())"
 }
 
 main "$@"

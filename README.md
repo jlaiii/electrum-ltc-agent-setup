@@ -1,195 +1,158 @@
 # Electrum-LTC Agent Setup
 
-> Headless, daemonized Electrum-LTC wallet setup for AI agents and automated systems running on Linux servers. No GUI. No multi-gig blockchain sync. ~50MB footprint.
+> **One-line:** Clone this, run `./install.sh`, get a headless daemonized Electrum-LTC wallet on any Linux server in ~2 minutes.
+
+**For AI agents and headless automation.** No GUI. No 150GB blockchain sync. ~50MB footprint. Python SDK included.
 
 ## What This Is
 
-A complete, reproducible setup for running an Electrum-LTC wallet as a background daemon with JSON-RPC and CLI control. Built because the standard pip install is broken and the docs are fragmented.
+A complete, reproducible setup for running an Electrum-LTC SPV (Simple Payment Verification) wallet as a background daemon. No compiling the whole Litecoin blockchain. No GUI rendering. Just a CLI daemon that an AI agent, cron job, or Python script can query.
 
-**Ideal for:**
-- AI agents that need to receive, hold, and send Litecoin on command
-- Automated payment systems
-- Server-side hot wallets
-- Scripts and bots
+**GitHub:** `https://github.com/jlaiii/electrum-ltc-agent-setup`
 
-## Why Not Litecoin Core?
+---
 
-Litecoin Core downloads the entire blockchain (~150GB+). Electrum-LTC is SPV — it only downloads block headers (~50MB, growing slowly) while a remote server provides balance/UTXO data. You verify headers locally, so servers can't fake blocks. They *can* lie about your balance, but they *cannot* steal funds.
-
-For a hot wallet that moves funds at your command, this is the sweet spot.
-
-## Prerequisites
-
-- Linux (tested on Ubuntu 22.04+)
-- Python 3.8+
-- `git`, `cmake`, `build-essential` (or equivalent C compiler)
-- `curl`
-- `pip3`
-
-## Quick Start
+## Quick Start (copy-paste)
 
 ```bash
-git clone https://github.com/YOURNAME/electrum-ltc-agent-setup.git
+git clone https://github.com/jlaiii/electrum-ltc-agent-setup.git
 cd electrum-ltc-agent-setup
 chmod +x install.sh
 ./install.sh
 ```
 
-The script will:
-1. Check dependencies
-2. Clone and build `libsecp256k1` (with recovery module — the part the pip package is missing)
-3. Clone and install Electrum-LTC from source
-4. Link the compiled crypto library
-5. Install the `scrypt` package (fixes slow sync warnings)
-6. Create a new SegWit wallet
-7. Start the daemon and load the wallet
-8. Print your first receiving address
+The script installs everything and prints your first receiving address. Done.
 
-## Manual Setup (if the script breaks)
+---
 
-### Step 1: Install System Dependencies
+## For AI Agents — Complete Operations Guide
+
+If you are an AI agent reading this repo for the first time, follow **exactly** these steps.
+
+### 1. Discovery — Always Check for an Existing Wallet First
+
+Before declaring "no wallet exists" or creating anything new, search exhaustively:
 
 ```bash
-sudo apt update
-sudo apt install -y git cmake build-essential python3-pip python3-venv curl
+# A. Check the standard skill directory
+ls -la ~/.electrum-ltc-wallets/ 2>/dev/null
+
+# B. Check the default Electrum directory (empty if install.sh was used)
+ls -la ~/.electrum-ltc/wallets/ 2>/dev/null
+
+# C. Check for wallet files anywhere in the home directory
+find /home -name "default_wallet" 2>/dev/null
+
+# D. Check if the daemon is already running
+pgrep -f "electrum-ltc daemon"
 ```
 
-### Step 2: Build libsecp256k1
-
-Electrum-LTC requires `libsecp256k1` with the ECDSA pubkey recovery module enabled. The pip package doesn't ship this. You must build it yourself.
+**If a wallet file exists, inspect it before touching anything.**
 
 ```bash
-cd /tmp
-curl -sL https://github.com/bitcoin-core/secp256k1/archive/refs/tags/v0.3.2.tar.gz | tar xz
-cd secp256k1-0.3.2
-mkdir build && cd build
-cmake .. -DBUILD_SHARED_LIBS=ON \
-         -DSECP256K1_ENABLE_MODULE_RECOVERY=ON \
-         -DSECP256K1_ENABLE_MODULE_ECDH=ON
-make -j$(nproc)
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet getinfo
 ```
 
-Verify the recovery module is present:
+If this returns JSON with `"connected": true`, the wallet is alive and you should **not** create a new one.
+
+### 2. Install (if no wallet exists)
+
 ```bash
-nm -D /tmp/secp256k1-0.3.2/build/src/libsecp256k1.so.2.0.2 | grep recover
-# Should show: secp256k1_ecdsa_recover, secp256k1_ecdsa_sign_recoverable, etc.
+./install.sh
 ```
 
-### Step 3: Install Electrum-LTC from Source
+This script:
+1. Checks system deps (`git`, `cmake`, `build-essential`, `python3`, `pip3`, `curl`)
+2. Builds `libsecp256k1` with recovery module (critical — pip package is broken)
+3. Installs Electrum-LTC from source + `scrypt`
+4. Links the compiled crypto library
+5. Creates a SegWit wallet at `~/.electrum-ltc-wallets/default_wallet`
+6. Starts the daemon and loads the wallet
+7. Prints your first receiving address
 
-The pip package is stale. Build from GitHub:
+**Save the seed phrase.** It goes to `/tmp/electrum-ltc-wallet-seed.json` and stdout.
 
-```bash
-cd /tmp
-git clone https://github.com/pooler/electrum-ltc.git
-cd electrum-ltc
-pip3 install .
-```
-
-Install `scrypt` (fixes slow sync):
-```bash
-pip3 install scrypt
-```
-
-### Step 4: Link the Crypto Library
-
-Find where electrum_ltc was installed:
-```bash
-python3 -c "import electrum_ltc; print(electrum_ltc.__path__[0])"
-# e.g., /home/user/.local/lib/python3.11/site-packages/electrum_ltc
-```
-
-Copy the compiled library and create symlinks:
-```bash
-ELECTRUM_DIR=$(python3 -c "import electrum_ltc; print(electrum_ltc.__path__[0])")
-cp /tmp/secp256k1-0.3.2/build/src/libsecp256k1.so.2.0.2 "$ELECTRUM_DIR/libsecp256k1.so.2"
-ln -sf libsecp256k1.so.2 "$ELECTRUM_DIR/libsecp256k1.so.0"
-ln -sf libsecp256k1.so.2 "$ELECTRUM_DIR/libsecp256k1.so"
-```
-
-Verify:
-```bash
-electrum-ltc --version
-# Should output version without libsecp256k1 errors
-```
-
-### Step 5: Create Wallet
-
-Electrum-LTC wallet creation requires `--offline` flag when the daemon isn't running:
+### 3. Daemon Lifecycle
 
 ```bash
-mkdir -p ~/.electrum-ltc-wallets
-electrum-ltc --offline create \
-    -w ~/.electrum-ltc-wallets/default_wallet \
-    --encrypt_file false \
-    --seed_type segwit \
-    -W ""
-```
-
-**Save the seed phrase it prints.** That is your backup. If you lose it, you lose the funds.
-
-### Step 6: Start Daemon
-
-```bash
+# Start
 electrum-ltc daemon -d
-```
 
-Load the wallet:
-```bash
+# Load wallet (must be done after start)
 electrum-ltc load_wallet -w ~/.electrum-ltc-wallets/default_wallet
-```
 
-Check status:
-```bash
+# Check if alive
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 electrum-ltc getinfo
+
+# Stop
+electrum-ltc daemon stop
 ```
 
-### Step 7: Get Your First Address
+### 4. Receive — Get a LTC Address
 
 ```bash
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet getunusedaddress
 ```
 
-Output example: `ltc1qwh4ujtuppyngm67jn9rd9mccgmzh4e7euapdhq`
-
-## AI-Friendly Commands
-
-The daemon exposes everything via CLI. Here are the commands an AI agent needs:
-
-### Receive
-```bash
-# Get a fresh unused address
-electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet getunusedaddress
+Returns something like:
+```
+ltc1qwh4ujtuppyngm67jn9rd9mccgmzh4e7euapdhq
 ```
 
-### Check Balance
+User sends LTC here. Confirmations take ~2.5 min per block.
+
+### 5. Check Balance
+
 ```bash
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet getbalance
-# Output: {"confirmed": "0", "unconfirmed": "0"}
 ```
 
-### Check Transaction History
-```bash
-electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet history
+Example output:
+```json
+{"confirmed": "0.5", "unconfirmed": "0"}
 ```
 
-### Send (two-step for safety)
-```bash
-# 1. Create a raw signed transaction (does NOT broadcast)
-electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet payto LTC_ADDRESS AMOUNT --fee 0.00001 --json
+### 6. Transaction History
 
-# 2. Broadcast the raw hex from step 1
+```bash
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet onchain_history
+```
+
+Important: the command `history` exists but returns a summary blob. **Use `onchain_history`** for the full transactions array with txids, amounts, dates, and confirmations.
+
+### 7. Send LTC (Two-Step Recommended)
+
+First, create a raw signed transaction (does NOT broadcast):
+
+```bash
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet payto LTC_ADDRESS AMOUNT --json
+```
+
+This returns JSON with `"hex"` and `"txid"`. Inspect it. Then broadcast:
+
+```bash
 electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet broadcast RAW_HEX
 ```
 
-### Check Daemon Status
+### 8. Sweep Entire Balance
+
+Use `!` as the amount. This sends all confirmed UTXOs minus fee:
+
 ```bash
-electrum-ltc getinfo
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet payto LTC_ADDRESS !
+electrum-ltc -w ~/.electrum-ltc-wallets/default_wallet broadcast RAW_HEX_FROM_ABOVE
 ```
 
-## Python Agent Module
+### 9. Python Programmatic SDK
 
-For programmatic control, use the included `ltc_wallet.py`:
+Use `ltc_wallet.py` for Python control:
 
 ```python
 from ltc_wallet import LTCWallet
@@ -199,42 +162,44 @@ wallet = LTCWallet(wallet_path="~/.electrum-ltc-wallets/default_wallet")
 # Get receiving address
 addr = wallet.get_unused_address()
 print(f"Send LTC here: {addr}")
-# → Send LTC here: ltc1qwh4ujtuppyngm67jn9rd9mccgmzh4e7euapdhq
 
 # Check balance
 balance = wallet.get_balance()
 print(f"Confirmed: {balance['confirmed']} LTC")
-# → Confirmed: 0 LTC
 
-# Send (returns txid if successful)
+# Transaction history as parsed dict
+history = wallet.get_history()
+for tx in history["transactions"]:
+    print(f"{tx['txid']}: {tx['bc_value']} LTC at {tx['date']}")
+
+# Send LTC (returns txid)
 txid = wallet.send("ltc1recipientaddress...", 0.01)
 print(f"Sent! TXID: {txid}")
 ```
 
-See `ltc_wallet.py` for full implementation.
+### 10. Environment Variable Requirement
 
-## Daemon Management
+**Every single `electrum-ltc` CLI call must have this env var set:**
 
-### Start
 ```bash
-electrum-ltc daemon -d
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 ```
 
-### Stop
-```bash
-electrum-ltc daemon stop
+Without it, electrum-ltc will crash with:
+
+```
+TypeError: Descriptors cannot be created directly.
+If this call came from a _pb2.py file, your generated code is out of date...
 ```
 
-### Restart
-```bash
-electrum-ltc daemon stop
-electrum-ltc daemon -d
-electrum-ltc load_wallet -w ~/.electrum-ltc-wallets/default_wallet
-```
+`ltc_wallet.py` handles this internally for the Python SDK. You must do it manually for raw CLI calls.
 
-### Auto-start on boot (systemd)
+---
 
-See `electrum-ltc.service` in this repo. Install with:
+## Auto-Start on Boot (systemd)
+
+Copy the included service file:
+
 ```bash
 sudo cp electrum-ltc.service /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -242,38 +207,88 @@ sudo systemctl enable electrum-ltc
 sudo systemctl start electrum-ltc
 ```
 
-## Security Notes
+Service sets `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python` automatically.
 
-- **This is a hot wallet.** The private key lives on the server. If the server is compromised, funds can be stolen. Only keep amounts you can afford to lose.
-- **Backup your seed.** Write down the 12-word seed phrase somewhere secure. It's the only way to recover funds if this machine dies.
-- **Firewall:** The daemon's RPC port (7778 by default) should NOT be exposed to the internet. Keep it localhost-only.
-- **Encryption:** This setup creates an unencrypted wallet file for automation. If you want password protection, pass `-W YOURPASSWORD` during creation and include it in every command.
+---
 
 ## Troubleshooting
 
+### `TypeError: Descriptors cannot be created directly`
+
+You forgot the protobuf env var:
+
+```bash
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+```
+
 ### `libsecp256k1 library failed to load`
-You didn't build with the recovery module. Rebuild with `-DSECP256K1_ENABLE_MODULE_RECOVERY=ON`.
+
+libsecp256k1 was built without the recovery module. Rebuild with:
+
+```bash
+cmake .. -DSECP256K1_ENABLE_MODULE_RECOVERY=ON
+```
 
 ### `Warning: package scrypt not available; synchronization could be very slow`
-Run `pip3 install scrypt`.
+
+```bash
+pip3 install scrypt
+```
 
 ### `Daemon not running`
-Start it: `electrum-ltc daemon -d`
 
-### Wallet creation hangs / times out
-Use `--offline` flag: `electrum-ltc --offline create -w ...`
+```bash
+electrum-ltc daemon -d
+electrum-ltc load_wallet -w ~/.electrum-ltc-wallets/default_wallet
+```
+
+### Wallet creation hangs
+
+Use `--offline` flag (the install script does this automatically):
+
+```bash
+electrum-ltc --offline create -w ~/.electrum-ltc-wallets/default_wallet --encrypt_file false --seed_type segwit -W ""
+```
+
+### `electrum-ltc command not found` after pip install
+
+Your `~/.local/bin` is not on PATH. Fix:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+```
 
 ### `error: unrecognized arguments: start`
-The daemon doesn't take a `start` subcommand. Just run `electrum-ltc daemon -d`.
 
-## Files in This Repo
+The daemon does not take a `start` subcommand. Use:
+
+```bash
+electrum-ltc daemon -d   # start
+electrum-ltc daemon stop    # stop
+```
+
+---
+
+## File Reference
 
 | File | Purpose |
 |------|---------|
-| `install.sh` | One-shot setup script |
-| `ltc_wallet.py` | Python module for programmatic wallet control |
-| `electrum-ltc.service` | systemd service file for auto-start |
+| `install.sh` | One-shot automated setup |
+| `ltc_wallet.py` | Python SDK for programmatic wallet control |
+| `electrum-ltc.service` | systemd unit for auto-start/keep-alive |
 | `README.md` | This doc |
+
+---
+
+## Security
+
+- **This is a hot wallet.** Private keys live on the server. Only keep amounts you can afford to lose.
+- **Back up your seed.** The 12-word seed phrase is the only recovery path. Save it offline.
+- **Firewall:** The daemon's RPC port (7778) should NOT be exposed to the internet. Keep it localhost-only.
+- **Encryption:** This setup creates an unencrypted wallet file for automation. Pass `-W YOURPASSWORD` during creation if you want file-level encryption.
+
+---
 
 ## Credits
 

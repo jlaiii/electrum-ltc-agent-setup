@@ -4,6 +4,10 @@ A thin Python wrapper around the electrum-ltc CLI for programmatic
 wallet operations: receive, check balance, send, and get transaction history.
 
 Requires the Electrum-LTC daemon to be running.
+
+Environment:
+    Set PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python before any
+    CLI invocation, or electrum-ltc will crash with protobuf errors.
 """
 import subprocess
 import json
@@ -14,6 +18,8 @@ from typing import Optional, Dict, Any, List
 class LTCWallet:
     def __init__(self, wallet_path: str = "~/.electrum-ltc-wallets/default_wallet"):
         self.wallet_path = os.path.expanduser(wallet_path)
+        self._env = os.environ.copy()
+        self._env["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
         self._check_daemon()
 
     def _check_daemon(self):
@@ -21,7 +27,8 @@ class LTCWallet:
         try:
             result = subprocess.run(
                 ["electrum-ltc", "getinfo"],
-                capture_output=True, text=True, timeout=10
+                capture_output=True, text=True, timeout=10,
+                env=self._env
             )
             if result.returncode != 0 or "connected" not in result.stdout:
                 raise RuntimeError(
@@ -43,7 +50,8 @@ class LTCWallet:
 
         result = subprocess.run(
             cmd,
-            capture_output=True, text=True, timeout=60
+            capture_output=True, text=True, timeout=120,
+            env=self._env
         )
         if result.returncode != 0:
             raise RuntimeError(f"Command failed: {' '.join(cmd)}\nstderr: {result.stderr.strip()}")
@@ -66,23 +74,31 @@ class LTCWallet:
         except json.JSONDecodeError:
             raise RuntimeError(f"Could not parse balance output: {output}")
 
-    def get_history(self) -> List[Dict[str, Any]]:
-        """Return list of transactions."""
-        output = self._run("history")
+    def get_history(self) -> Dict[str, Any]:
+        """Return full transaction history dict (summary + transactions).
+
+        Uses 'onchain_history' — 'history' alone returns summary blob only.
+        """
+        output = self._run("onchain_history")
         try:
-            data = json.loads(output)
-            # History command returns dict with "transactions" key
-            if isinstance(data, dict):
-                return data.get("transactions", [])
-            elif isinstance(data, list):
-                return data
-            return []
+            return json.loads(output)
         except json.JSONDecodeError:
             raise RuntimeError(f"Could not parse history output: {output}")
 
+    def list_addresses(self) -> List[str]:
+        """Return all addresses in the wallet."""
+        output = self._run("listaddresses")
+        try:
+            data = json.loads(output)
+            if isinstance(data, list):
+                return data
+            return []
+        except json.JSONDecodeError:
+            raise RuntimeError(f"Could not parse address list: {output}")
+
     def create_transaction(self, address: str, amount: float, fee: Optional[float] = None) -> Dict[str, Any]:
         """Create (but do NOT broadcast) a raw transaction.
-        
+
         Returns dict with keys like: hex, txid, complete (bool).
         """
         cmd = ["payto", address, str(amount), "--json"]
@@ -111,34 +127,29 @@ class LTCWallet:
             # Sometimes it returns a bare txid string
             return output.strip()
 
-    def send(self, address: str, amount: float, fee: Optional[float] = None, broadcast_tx: bool = True) -> str:
+    def send(self, address: str, amount: float, fee: Optional[float] = None) -> str:
         """All-in-one send: create raw tx, then broadcast.
-        
+
         Args:
             address: Destination LTC address
-            amount: Amount in LTC (e.g., 0.01)
+            amount: Amount in LTC (e.g., 0.01). Use '!' to sweep entire balance.
             fee: Optional fee in LTC per KB
-            broadcast_tx: If False, only creates the raw tx without broadcasting
-        
+
         Returns:
-            Transaction ID if broadcast, or raw hex if not broadcast.
+            Transaction ID
         """
         tx = self.create_transaction(address, amount, fee)
         if not tx.get("complete"):
             raise RuntimeError(f"Transaction incomplete: {tx}")
-        
+
         raw_hex = tx.get("hex", "")
         if not raw_hex:
             raise RuntimeError(f"No raw hex in transaction: {tx}")
-        
-        if not broadcast_tx:
-            return raw_hex
-        
+
         return self.broadcast(raw_hex)
 
     def get_address_balance(self, address: str) -> Dict[str, str]:
         """Get balance for a specific address (via listunspent + sum)."""
-        # listunspent CLI returns JSON array of UTXOs
         output = self._run("listunspent")
         try:
             utxos = json.loads(output)
@@ -146,7 +157,6 @@ class LTCWallet:
                 float(u.get("value_str", 0)) for u in utxos
                 if not u.get("is_frozen") and u.get("address") == address
             )
-            # Electrum lists satoshi values in value_str as LTC string
             return {"confirmed": str(confirmed)}
         except json.JSONDecodeError:
             raise RuntimeError(f"Could not parse listunspent output: {output}")
@@ -165,14 +175,15 @@ if __name__ == "__main__":
     import sys
 
     wallet = LTCWallet()
-    
+
     if len(sys.argv) < 2:
         print("Usage:")
-        print("  python ltc_wallet.py address      → get unused address")
-        print("  python ltc_wallet.py balance     → check balance")
+        print("  python ltc_wallet.py address       → get unused address")
+        print("  python ltc_wallet.py balance      → check balance")
         print("  python ltc_wallet.py send ADDR AMT → send LTC")
-        print("  python ltc_wallet.py history     → tx history")
-        print("  python ltc_wallet.py status      → daemon status")
+        print("  python ltc_wallet.py history      → tx history (onchain)")
+        print("  python ltc_wallet.py addresses    → list all addresses")
+        print("  python ltc_wallet.py status       → daemon status")
         sys.exit(0)
 
     cmd = sys.argv[1]
@@ -186,12 +197,21 @@ if __name__ == "__main__":
         print(f"Unconfirmed: {bal.get('unconfirmed', '0')} LTC")
 
     elif cmd == "history":
-        txs = wallet.get_history()
-        for tx in txs:
-            # The output format varies by version; handle both
-            txid = tx.get("txid", tx.get("tx_hash", "?"))
-            amount = tx.get("value", tx.get("bc_value", "0"))
-            print(f"  {txid}: {amount} LTC")
+        data = wallet.get_history()
+        summary = data.get("summary", {})
+        flow = summary.get("flow", {})
+        print(f"Total incoming: {flow.get('LTC_incoming', '0')} LTC")
+        print(f"Total outgoing: {flow.get('LTC_outgoing', '0')} LTC")
+        for tx in data.get("transactions", []):
+            txid = tx.get("txid", "?")
+            value = tx.get("bc_value", "0")
+            date = tx.get("date", "?")
+            incoming = "→" if tx.get("incoming") else "←"
+            print(f"  {incoming} {date} | {value} LTC | {txid}")
+
+    elif cmd == "addresses":
+        for addr in wallet.list_addresses():
+            print(addr)
 
     elif cmd == "send":
         if len(sys.argv) < 4:
